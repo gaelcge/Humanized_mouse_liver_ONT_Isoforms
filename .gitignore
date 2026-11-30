@@ -1,0 +1,15 @@
+# data and outputs are never committed
+*.tsv
+*.tsv.gz
+*.txt
+!requirements.txt
+*.gtf
+*.gtf.gz
+*.bed
+*.bed.gz
+*.png
+*.pdf
+*.json
+data/
+.DS_Store
+__pycache__/
