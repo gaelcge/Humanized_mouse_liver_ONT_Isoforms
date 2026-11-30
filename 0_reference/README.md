@@ -9,7 +9,7 @@ every file.
 
 | Step | Script | Consumes | Produces | Establishes |
 |---|---|---|---|---|
-| 01 | `01_fetch_ensembl_uniprot.py` | Ensembl REST (release 116), UniProt REST (release 2026_04) | `ensembl_release116/` (transcripts, exons, 4 region FASTAs), `uniprot_2026_04/` (isoforms, alternative sequences, Ensembl links, canonical FASTA) | the pinned reference copy used by `1_isoforms` steps 01, 03, 04 |
+| 01 | `01_fetch_ensembl_uniprot.py` | Ensembl REST (release 116), UniProt REST (release 2026_04) | `ensembl_release116/` (transcripts, exons, 4 region FASTAs), `uniprot_2026_04/` (isoforms, alternative sequences, Ensembl links, features, subcellular location per isoform, canonical FASTA) | the pinned reference copy used by `1_isoforms` steps 01, 03, 04, 06 |
 
 ## Step 01
 

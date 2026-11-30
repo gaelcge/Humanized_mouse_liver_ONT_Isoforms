@@ -12,6 +12,9 @@ isoforms.
 | 03 | `03_annotate_isoform_classes.py` | step 01 tables, Ensembl lookups, UniProt records | `03_isoform_classes.tsv`, `03_reference_transcripts.tsv`, `03_reference_exons.tsv` | SQANTI3 category and literature name per isoform; mouse full-length ncOGT present (novel a2329f4f, same CDS as Ogt-201); OGT-RI (retained intron 4, codon 178) in both species; OGA exon skip at codon 662 (86 nt, frameshift) in both species; mOGT and sOGT not nameable by structure |
 | 04 | `04_check_mogt_ogas_by_sequence.py` | steps 01 and 03 tables, Ensembl region sequences, UniProt | `04_sequence_checks.tsv` | Ensembl CDS translations equal UniProt (ncOGT, OGA-L both species; OGA-203 = OGA-S); human OGT-RI isoform encodes mOGT exactly (50/50); mouse OGT-RI has a homologous stretch (26/50) but no in-frame ATG; OGA skip at codon 662 gives a 666-aa OGA (not OGA-S), NMD candidate, both species; mouse b6613286 stops in retained intron 8 (421 aa) |
 | 05 | `05_plot_isoform_classes.py` | steps 01, 03, 04 tables | `05_isoform_names.tsv`, `05_ogt_oga_tpm_by_isoform_class.png/.pdf`, `05_ogt_oga_exon_structures_by_class.png/.pdf` | one name and predicted product per isoform, drawn on the step 02 figures; structure figure topped by the Ensembl canonical transcript with exons numbered 5'->3' (the numbering used in the labels) |
+| 06 | `06_plot_protein_products.py` | steps 03-05 tables, UniProt features, isoforms and subcellular location | `06_protein_products.tsv`, `06_isoform_products.tsv`, `06_ogt_oga_protein_products.png/.pdf` | predicted proteins as literature-style domain diagrams; each row states its literature name (long / short / mitochondrial), length, TPR repeats or GH84 domain kept, active site, change vs the canonical protein and UniProt location, with a how-to-read key: mOGT keeps TPR 4 (part) to 13; the 666-aa OGA has the OGA-S shape with a different C-terminus; the in-frame 33-aa OGA skip cuts the GH84 domain |
+| 07 | `07_plot_isoform_usage.py` | steps 01, 05 tables | `07_isoform_usage_per_liver.tsv`, `07_ogt_oga_isoform_usage.png` | isoform usage per liver and pooled per group, descriptive only; OGT has 0-5 reads per liver (23 of 24 human and 24 of 24 mouse livers below 5), so OGT usage is not interpretable per liver; OGA is mostly canonical in every group (pooled 87-100% human, 90-100% mouse) |
+| 08 | `08_write_isoform_annotation.py` | steps 01, 03, 05, 06 tables, UniProt Ensembl links | `08_isoform_annotation.tsv/.md`, `08_annotation_columns.tsv` | one annotation row per isoform (16): structure, Ensembl match, predicted protein, literature name, UniProt isoform, domains kept, location, reads; joins only, nothing recomputed |
 
 ## Data
 
@@ -93,3 +96,51 @@ runtime a few seconds.
 Outputs: one table and two figures (PNG and PDF) in `1_isoforms/05_plot_isoform_classes/`;
 runtime a few seconds. Naming rules are in section 1 of the script. No statistical
 method is applied (METHODS_CHOICES #4); colours are the Okabe-Ito palette.
+
+## Step 06
+
+    python 06_plot_protein_products.py
+
+Outputs: one table and one figure (PNG and PDF) in `1_isoforms/06_plot_protein_products/`;
+runtime a few seconds. Repeats, domains and active sites are UniProt features
+(`uniprot_2026_04/uniprot_features.tsv`); UniProt annotates no OGT catalytic-domain
+range and no OGA C-terminal domain, so neither is drawn. Mouse proteins are drawn
+on human residue numbers (same lengths, 1,046 and 916 aa).
+
+## Step 07
+
+    python 07_plot_isoform_usage.py
+
+Outputs: one table and one figure in `1_isoforms/07_plot_isoform_usage/`; runtime a few seconds.
+Descriptive only, by decision of the user: no test of differential usage is run.
+
+Caveats carried in the figure and to be stated with it:
+
+- A fraction is only as precise as its read count. Reads per liver: human OGT 0-5,
+  mouse Ogt 0-4, human OGA 0-21, mouse Oga 3-36. Bars from fewer than 5 reads are
+  hatched (one read then moves the fraction by 20 points or more).
+- Pooled bars sum a group's 4 livers; they are steadier but hide liver-to-liver
+  variation, which the four bars beside them show.
+- Products are predictions (steps 03-04): mOGT and truncated OGA are inferred from
+  transcript sequence, not measured as protein.
+- Reads are assigned to isoforms by the data authors' FLAIR quantification; reads
+  compatible with several isoforms are assigned by its rules, and 5'-truncated
+  direct RNA reads can favour shorter or 3'-shared isoforms.
+- Mouse reads come from residual mouse cells in humanized livers, not mouse hepatocytes alone.
+
+## Step 08
+
+    python 08_write_isoform_annotation.py
+
+Outputs: three tables in `1_isoforms/08_write_isoform_annotation/`; runtime about a second.
+The step joins the tables of steps 01, 03, 05 and 06 on (species, isoform label)
+and recomputes nothing; the column guide names the source step of each column.
+
+- Mouse UniProt isoforms: step 06 pools human and mouse isoforms that make the
+  same protein and carries the human UniProt id. For mouse rows this step takes
+  the UniProt isoform linked to the Ensembl transcript the isoform matches (FSM)
+  or is closest to (NIC with the same protein, step 03): Ogt-201 -> Q8CGY8-1,
+  Ogt-202 -> Q8CGY8-2, Oga-201 -> Q9EQQ9-1 (UniProt Ensembl cross-references,
+  release 2026_04).
+- `uniprot_location_human` is the location UniProt curates for the human
+  isoform; it is shown for mouse rows too, as the same protein.

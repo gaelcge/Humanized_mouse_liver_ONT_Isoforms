@@ -25,6 +25,8 @@ OUTPUTS (in <REFERENCE_DIR>)
     uniprot_<release>/uniprot_alternative_sequences.tsv
     uniprot_<release>/uniprot_ensembl_links.tsv  Ensembl transcript -> UniProt isoform
     uniprot_<release>/uniprot_canonical.fasta    displayed (canonical) sequence per entry
+    uniprot_<release>/uniprot_features.tsv       repeats, domains, regions, motifs, active sites
+    uniprot_<release>/uniprot_subcellular_location.tsv  location per isoform (UniProt curated comment)
     uniprot_<release>/PROVENANCE.txt
 
 USAGE
@@ -155,10 +157,12 @@ print(f"  ensembl_transcripts.tsv {len(transcripts)} rows; ensembl_exons.tsv {le
 # 3. UniProt tables
 #
 # WHAT: isoform ids and names, alternative-sequence features, Ensembl links,
-#       canonical sequences. Prints rows per table.
+#       domain features, subcellular location per isoform, canonical
+#       sequences. Prints rows per table.
 # REF:  UniProt release in PROVENANCE (release paper to be added)
 # ===========================================================================
-isoform_rows, varseq_rows, link_rows, fasta_lines = [], [], [], []
+isoform_rows, varseq_rows, link_rows, fasta_lines, feature_rows, location_rows = [], [], [], [], [], []
+FEATURE_TYPES = ["Repeat", "Domain", "Region", "Motif", "Active site", "Transit peptide"]
 for symbol, (species, gene_id, accession) in GENES.items():
     record = json.loads((RAW_DIR / f"{accession}.json").read_text())
     for comment in record["comments"]:
@@ -168,6 +172,13 @@ for symbol, (species, gene_id, accession) in GENES.items():
                 isoform_rows += [{"gene": symbol, "accession": accession, "isoform_id": i,
                                   "names": "|".join(names), "sequence_status": iso["isoformSequenceStatus"]}
                                  for i in iso["isoformIds"]]
+        # "molecule" names the isoform ("Isoform 2"); absent = the entry as a whole
+        if comment["commentType"] == "SUBCELLULAR LOCATION":
+            location_rows += [{"gene": symbol, "accession": accession,
+                               "molecule": comment.get("molecule", "entry"),
+                               "location": loc["location"]["value"],
+                               "topology": loc.get("topology", {}).get("value", "")}
+                              for loc in comment.get("subcellularLocations", [])]
     for feature in record["features"]:
         if feature["type"] == "Alternative sequence":
             alt = feature.get("alternativeSequence") or {}
@@ -177,6 +188,11 @@ for symbol, (species, gene_id, accession) in GENES.items():
                                 "description": feature.get("description", ""),
                                 "original": alt.get("originalSequence", ""),
                                 "alternative": "|".join(alt.get("alternativeSequences", []))})
+        if feature["type"] in FEATURE_TYPES:
+            feature_rows.append({"gene": symbol, "accession": accession, "type": feature["type"],
+                                 "start": feature["location"]["start"]["value"],
+                                 "end": feature["location"]["end"]["value"],
+                                 "description": feature.get("description", "")})
     for xref in record["uniProtKBCrossReferences"]:
         if xref["database"] == "Ensembl":
             protein = {p["key"]: p["value"] for p in xref.get("properties", [])}.get("ProteinId")
@@ -185,7 +201,9 @@ for symbol, (species, gene_id, accession) in GENES.items():
     fasta_lines += [f">{accession}|{symbol}|canonical", record["sequence"]["value"]]
 tables = {"uniprot_isoforms.tsv": pd.DataFrame(isoform_rows),
           "uniprot_alternative_sequences.tsv": pd.DataFrame(varseq_rows),
-          "uniprot_ensembl_links.tsv": pd.DataFrame(link_rows)}
+          "uniprot_ensembl_links.tsv": pd.DataFrame(link_rows),
+          "uniprot_features.tsv": pd.DataFrame(feature_rows),
+          "uniprot_subcellular_location.tsv": pd.DataFrame(location_rows)}
 for name, table in tables.items():
     table.to_csv(uniprot_dir / name, sep="\t", index=False)
     print(f"  {name} {len(table)} rows")

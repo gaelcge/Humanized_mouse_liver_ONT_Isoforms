@@ -1,0 +1,21 @@
+column	meaning	source_step
+species	human (hepatocytes) or mouse (residual liver cells)	01
+gene	gene symbol	01
+isoform	isoform label: Ensembl name if the GEO id is annotated, else 'novel' + first 8 characters of the FLAIR id	01
+flair_transcript_id	transcript id in the GEO GTF and TPM table	01
+n_exons	exons in the GEO GTF	01
+length_nt	transcript length (nt)	01
+sqanti_category	SQANTI3-style category vs Ensembl 116: FSM full splice match, NIC novel in catalog, NNC novel not in catalog	03
+splice_event	what differs from the closest Ensembl transcript (empty for FSM)	03
+ensembl_match	Ensembl transcript(s) with the same intron chain (FSM), else the closest one	03
+predicted_protein	protein predicted from the transcript sequence	04, 06
+literature_name	name used in the literature (long / short / mitochondrial), where one applies	06
+product_class	canonical, alternative full-length, mOGT, truncated (NMD candidate) or no protein	05
+uniprot_isoform	UniProt isoform of the same species: human by identical sequence; mouse by the UniProt link of its Ensembl match (same protein); empty for proteins with no UniProt isoform	06, 08
+protein_aa	predicted protein length (aa)	06
+domains_kept	OGT: TPR repeats kept; OGA: GH84 domain complete / partial	06
+active_site_kept	UniProt active site residue kept (OGT 508, OGA 175)	06
+change_vs_canonical	canonical residues missing or replaced	06
+uniprot_location_human	UniProt 2026_04 curated subcellular location of the matching human isoform	06
+total_reads	reads over the 24 livers (recovered from TPM, step 01)	01
+livers_detected	livers with at least one read, of 24	01
