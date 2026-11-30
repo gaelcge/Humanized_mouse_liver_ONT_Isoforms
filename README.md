@@ -1,5 +1,9 @@
 # Humanized mouse liver ONT isoforms: OGT and OGA
 
+> **Status:** exploratory reanalysis, work in progress. Donor 1 only (n = 4 livers
+> per group); descriptive, no statistical tests. Donor 2 (AL vs Fast, n = 3) is
+> not yet included.
+
 Which isoforms of **OGT** (O-GlcNAc transferase) and **OGA** (O-GlcNAcase), the
 two enzymes that add and remove O-GlcNAc, are expressed in humanized mouse
 livers, what protein each is predicted to make, and how their use varies with
