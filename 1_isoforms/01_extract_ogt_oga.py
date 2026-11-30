@@ -17,12 +17,12 @@ WHY THIS WAY
     and carried beside TPM, because most values are 1 to 3 reads.
 
 REQUIRES
-    nothing upstream (first step)
+    0_reference/01 (Ensembl transcript table)
 
 INPUTS
     <GEO_DIR>/GSE224278_nanopore_<species>_transcripts_tpm_donor1.txt
     <GEO_DIR>/GSE224278_<species>.isoforms.donor1.gtf
-    <REFERENCE_DIR>/ensembl_lookup/<gene_id>.json   (downloaded only if absent)
+    <ENSEMBL_DIR>/ensembl_transcripts.tsv          (written by 0_reference/01)
 
 OUTPUTS (in <OUT_DIR>; every table has a species column)
     01_ogt_oga_transcripts.tsv       one row per isoform: ids, name, locus, exons, length, total reads
@@ -48,10 +48,8 @@ USAGE
 #       script instead of writing somewhere unintended -> METHODS_CHOICES #1
 # ===========================================================================
 import hashlib
-import json
 import shutil
 import sys
-import urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -63,7 +61,10 @@ assert PROJECT_ROOT, "set PROJECT_ROOT in section 0"
 PROJECT_ROOT = Path(PROJECT_ROOT)
 
 GEO_DIR = PROJECT_ROOT / "GSE224278"
-REFERENCE_DIR = PROJECT_ROOT / "data" / "reference"
+REFERENCE_DIR = ""   # absolute path of the shared reference folder (0_reference/01 output); no default
+assert REFERENCE_DIR, "set REFERENCE_DIR in section 0"
+REFERENCE_DIR = Path(REFERENCE_DIR)
+ENSEMBL_DIR = REFERENCE_DIR / "ensembl_release116"
 OUT_DIR = PROJECT_ROOT / "1_isoforms" / "01_extract_ogt_oga"
 
 SPECIES = {
@@ -92,7 +93,6 @@ GROUPS = {
 }
 N_SAMPLES_EXPECTED = 24
 N_PER_GROUP_EXPECTED = 4
-ENSEMBL_REST = "https://rest.ensembl.org"
 
 for species, spec in SPECIES.items():
     for key in ["tpm_txt", "gtf"]:
@@ -100,7 +100,7 @@ for species, spec in SPECIES.items():
 assert set(COMPARE_TO) == {g for s in SPECIES.values() for g in s["genes"].values()}
 assert PROJECT_ROOT.is_dir(), f"PROJECT_ROOT does not exist: {PROJECT_ROOT}"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
-(REFERENCE_DIR / "ensembl_lookup").mkdir(parents=True, exist_ok=True)
+assert (ENSEMBL_DIR / "ensembl_transcripts.tsv").is_file(), f"run 0_reference/01 first: {ENSEMBL_DIR}"
 print(f"PROJECT_ROOT = {PROJECT_ROOT.resolve()}")
 print(f"OUT_DIR      = {OUT_DIR.resolve()}")
 
@@ -114,41 +114,27 @@ def sha256_of(path):
 
 
 # ===========================================================================
-# 1. Ensembl transcript names (reference data, cached)
+# 1. Ensembl transcript names (shared reference folder)
 #
-# WHAT: one Ensembl REST lookup per gene, cached as JSON with a PROVENANCE.txt
-#       line; downloaded only if the cache file is absent. Builds the map
-#       transcript id (no version) -> Ensembl name, e.g. ENST00000373719 -> OGT-201.
-#       Prints the release and the number of names per gene.
+# WHAT: reads ensembl_transcripts.tsv (written by 0_reference/01) and builds
+#       transcript id (no version) -> Ensembl name, e.g. ENST00000373719 ->
+#       OGT-202. Asserts each gene id carries its symbol. Prints the release
+#       and the number of names per gene.
 # WHY:  names come from the current Ensembl release, while the study used an
 #       older annotation (gene versions .14 human, .13 mouse). Stable ids carry
 #       over; names are a label only, and every table keeps the ids.
-# REF:  Ensembl REST API, lookup/id endpoint (Yates et al. 2015,
-#       doi:10.1093/bioinformatics/btu613)
+# REF:  Ensembl REST API (Yates et al. 2015, doi:10.1093/bioinformatics/btu613),
+#       release and checksums in <ENSEMBL_DIR>/PROVENANCE.txt
 # ===========================================================================
-ensembl_cache = REFERENCE_DIR / "ensembl_lookup"
-provenance_ref = ensembl_cache / "PROVENANCE.txt"
+ensembl_transcripts = pd.read_csv(ENSEMBL_DIR / "ensembl_transcripts.tsv", sep="\t")
 transcript_names = {}
 for spec in SPECIES.values():
     for gene_id, symbol in spec["genes"].items():
-        cache_json = ensembl_cache / f"{gene_id}.json"
-        if not cache_json.is_file():
-            request = urllib.request.Request(f"{ENSEMBL_REST}/lookup/id/{gene_id}?expand=1",
-                                             headers={"Content-Type": "application/json"})
-            cache_json.write_bytes(urllib.request.urlopen(request, timeout=60).read())
-            release_request = urllib.request.Request(f"{ENSEMBL_REST}/info/data",
-                                                     headers={"Content-Type": "application/json"})
-            release = json.loads(urllib.request.urlopen(release_request, timeout=60).read())["releases"]
-            with open(provenance_ref, "a") as handle:
-                handle.write(f"{cache_json.name}\t{ENSEMBL_REST}/lookup/id/{gene_id}?expand=1\t"
-                             f"downloaded {datetime.now().date()}\tEnsembl release {release}\t"
-                             f"sha256={sha256_of(cache_json)}\n")
-        lookup = json.loads(cache_json.read_text())
-        assert lookup["display_name"] == symbol, (gene_id, lookup["display_name"], symbol)
-        names = {t["id"]: t["display_name"] for t in lookup["Transcript"]}
-        transcript_names.update(names)
-        print(f"  {symbol} ({gene_id}): {len(names)} Ensembl transcripts")
-print(provenance_ref.read_text().strip())
+        rows = ensembl_transcripts[ensembl_transcripts.gene_id == gene_id]
+        assert len(rows) and (rows.gene == symbol).all(), (gene_id, symbol)
+        transcript_names.update(rows.set_index("transcript_id").transcript_name.to_dict())
+        print(f"  {symbol} ({gene_id}): {len(rows)} Ensembl transcripts")
+print((ENSEMBL_DIR / "PROVENANCE.txt").read_text().splitlines()[0])
 
 # ===========================================================================
 # 2. load TPM tables, recover read counts, build the sample key
@@ -419,7 +405,7 @@ provenance_lines = [
     f"python: {sys.version.split()[0]}  pandas: {pd.__version__}  numpy: {np.__version__}",
     *[f"input: {spec[key]}  sha256={sha256_of(spec[key])}"
       for spec in SPECIES.values() for key in ["tpm_txt", "gtf"]],
-    f"reference: {provenance_ref}",
+    f"reference: {ENSEMBL_DIR / 'PROVENANCE.txt'}",
     "source: GEO GSE224278, donor 1 (Jiang et al. 2024, doi:10.1016/j.jhep.2023.11.020)",
 ]
 (OUT_DIR / "01_provenance.txt").write_text("\n".join(provenance_lines) + "\n")
