@@ -74,3 +74,11 @@ Why:            standard ORF definition; initiation at non-AUG codons is not con
 Source:         analysis decision
 Approved:       2026-11-30 by the user
 REF:            none
+
+## #10  Mouse UniProt isoform taken from the Ensembl match (step 08)
+Tutorial step:  none
+Replaced by:    for a mouse isoform whose predicted protein has a human UniProt isoform, the UniProt isoform cross-referenced to the Ensembl transcript it matches (FSM) or is closest to (NIC with the same protein): Ogt-201 -> Q8CGY8-1, Ogt-202 -> Q8CGY8-2, Oga-201 -> Q9EQQ9-1
+Why:            step 06 pools human and mouse isoforms that make the same protein and carries the human UniProt id; the mouse entries are cross-referenced to Ensembl transcripts in UniProt. Step 04 showed the Ensembl CDS translation equals UniProt for the canonical mouse proteins (Ogt-201, Oga-201); Ogt-202 -> Q8CGY8-2 rests on the cross-reference alone. The script asserts every mouse id is a Q8CGY8 or Q9EQQ9 isoform
+Source:         analysis decision
+Approved:       2026-11-30 by the user
+REF:            none; UniProt release 2026_04 Ensembl cross-references
