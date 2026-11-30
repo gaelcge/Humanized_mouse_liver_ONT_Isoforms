@@ -21,8 +21,9 @@ INPUTS (in <STEP01_DIR>)
     01_intron_chain_vs_annotated.tsv
 
 OUTPUTS (in <OUT_DIR>)
-    02_ogt_oga_tpm_by_group.png      4 rows (species x gene) x up to 4 isoforms
-    02_ogt_oga_exon_structures.png   one panel per species x gene, isoforms as rows
+    02_ogt_oga_tpm_by_group.png/.pdf      4 rows (species x gene) x up to 4 isoforms
+    02_ogt_oga_exon_structures.png/.pdf   one panel per species x gene, isoforms as rows
+    02_median_tpm_by_group.tsv            the medians drawn as ticks
     02_plot_ogt_oga_isoforms.py      frozen copy of this script
     02_provenance.txt
 
@@ -153,6 +154,7 @@ fig.text(0.5, 0.005, "Diet: AL ad libitum, Fast 24 h  |  Agonists after 6 h fast
 fig.tight_layout(rect=(0.03, 0.02, 1, 1), h_pad=1.2, w_pad=0.8)
 tpm_png = OUT_DIR / "02_ogt_oga_tpm_by_group.png"
 fig.savefig(tpm_png, bbox_inches="tight")
+fig.savefig(tpm_png.with_suffix(".pdf"), bbox_inches="tight")   # vector copy for print
 plt.close(fig)
 medians = pd.DataFrame(median_rows)
 print(medians.pivot_table(index=["species", "gene", "isoform_label"], columns="group",
@@ -201,6 +203,7 @@ fig.text(0.01, 0.01, "dark = same intron chain as the annotated comparison isofo
 fig.subplots_adjust(left=0.02, right=0.56, top=0.96, bottom=0.08, hspace=0.55)
 structure_png = OUT_DIR / "02_ogt_oga_exon_structures.png"
 fig.savefig(structure_png, bbox_inches="tight")
+fig.savefig(structure_png.with_suffix(".pdf"), bbox_inches="tight")
 plt.close(fig)
 
 # ===========================================================================
@@ -224,5 +227,6 @@ provenance_lines = [
     *[f"input: {p}  sha256={sha256_of(p)}" for p in inputs.values()],
 ]
 (OUT_DIR / "02_provenance.txt").write_text("\n".join(provenance_lines) + "\n")
-for path in [tpm_png, structure_png, OUT_DIR / "02_median_tpm_by_group.tsv"]:
+for path in [tpm_png, tpm_png.with_suffix(".pdf"), structure_png,
+             structure_png.with_suffix(".pdf"), OUT_DIR / "02_median_tpm_by_group.tsv"]:
     print(f"wrote {path.name}: {path.stat().st_size / 1024:.0f} kB")
